@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Matcher Pro</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background: #f4f4f9; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { color: #333; text-align: center; }
+        .btn-mic { display: block; width: 80px; height: 80px; margin: 20px auto; border-radius: 50%; border: none; background: #ff4b2b; color: white; font-size: 24px; cursor: pointer; box-shadow: 0 4px 15px rgba(255, 75, 43, 0.4); }
+        .status { text-align: center; color: #666; font-style: italic; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #eee; }
+        .match-row { background: #e8f5e9; font-weight: bold; color: #2e7d32; }
+        #success-alert { display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #4CAF50; color: white; padding: 15px 30px; border-radius: 5px; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+<div id="success-alert">🎉 PERFECT MATCH FOUND!</div>
+
+<div class="container">
+    <h2>Property Voice Matcher</h2>
+    <p style="text-align:center; font-size: 0.9em;">Say: "Available 3 BHK in Malad for 90 Lakhs"<br>or "Wanted 3 BHK in Malad for 95 Lakhs"</p>
+    
+    <button class="btn-mic" id="start-btn">🎤</button>
+    <p class="status" id="status">Tap the mic to speak...</p>
+
+    <h3>Today's Matches</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>BHK/Loc</th>
+                <th>Price</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="match-body">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    const startBtn = document.getElementById('start-btn');
+    const status = document.getElementById('status');
+    const matchBody = document.getElementById('match-body');
+    const alertBox = document.getElementById('success-alert');
+
+    // Simple storage to remember what you said
+    let inventory = { available: [], wanted: [] };
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.onstart = () => {
+        status.innerText = "Listening... Speak clearly.";
+        startBtn.style.background = "#4CAF50";
+    };
+
+    recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript.toLowerCase();
+        status.innerText = "You said: " + text;
+        processCommand(text);
+        startBtn.style.background = "#ff4b2b";
+    };
+
+    function processCommand(cmd) {
+        // Simple logic to extract numbers and keywords
+        const priceMatch = cmd.match(/\d+/); 
+        const price = priceMatch ? parseInt(priceMatch[0]) : 0;
+        
+        if (cmd.includes("available")) {
+            inventory.available.push({ text: cmd, price: price });
+            checkMatches();
+        } else if (cmd.includes("wanted")) {
+            inventory.wanted.push({ text: cmd, price: price });
+            checkMatches();
+        }
+    }
+
+    function checkMatches() {
+        inventory.available.forEach((avail, aIdx) => {
+            inventory.wanted.forEach((want, wIdx) => {
+                // If price of available is less than or equal to wanted budget
+                if (avail.price <= want.price && avail.price !== 0) {
+                    triggerMatch(avail, want);
+                    // Remove from list so it doesn't double match
+                    inventory.available.splice(aIdx, 1);
+                    inventory.wanted.splice(wIdx, 1);
+                }
+            });
+        });
+    }
+
+    function triggerMatch(avail, want) {
+        // Vibrate phone
+        if ("vibrate" in navigator) navigator.vibrate([200, 100, 200]);
+
+        // Show Popup
+        alertBox.style.display = 'block';
+        setTimeout(() => { alertBox.style.display = 'none'; }, 4000);
+
+        // Add to table
+        const row = `<tr class="match-row">
+            <td>Matched!</td>
+            <td>${avail.price}L vs ${want.price}L</td>
+            <td>PERFECT MATCH</td>
+        </tr>`;
+        matchBody.innerHTML = row + matchBody.innerHTML;
+    }
+
+    startBtn.onclick = () => recognition.start();
+</script>
+
+</body>
+</html>
